@@ -1,0 +1,117 @@
+diff --git a/sdk/crates/psx-gte/Cargo.toml b/sdk/crates/psx-gte/Cargo.toml
+index 0c7aea2a..96289e02 100644
+--- a/sdk/crates/psx-gte/Cargo.toml
++++ b/sdk/crates/psx-gte/Cargo.toml
+@@ -11,5 +11,9 @@ psx-math = { workspace = true }
+ psx-hw = { workspace = true }
+ psx-gte-core = { workspace = true }
+ 
++# ESP32-P4: COP2 is provided by p4-psx-hal.
++[target.'cfg(target_arch = "riscv32")'.dependencies]
++p4hal-sys = { path = "../../../../../../rust/p4hal-sys" }
++
+ [lints]
+ workspace = true
+diff --git a/sdk/crates/psx-gte/src/host.rs b/sdk/crates/psx-gte/src/host.rs
+index d83bd6ca..f07d9d25 100644
+--- a/sdk/crates/psx-gte/src/host.rs
++++ b/sdk/crates/psx-gte/src/host.rs
+@@ -18,37 +18,82 @@
+ //! Tests or callers that need explicit state can reach the Gte
+ //! directly via [`with`].
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ use core::cell::RefCell;
++#[cfg(not(target_arch = "riscv32"))]
+ use psx_gte_core::Gte;
+ 
++// ESP32-P4: the GTE is p4-psx-hal's register-level COP2 model, a process-wide
++// singleton exactly like the console's coprocessor.
++#[cfg(target_arch = "riscv32")]
++mod p4 {
++    #[inline]
++    pub fn read_data(idx: u8) -> u32 {
++        // SAFETY: plain FFI call; idx is masked to 0..=31 by the HAL.
++        unsafe { p4hal_sys::p4hal_gte_mfc2(idx as u32) }
++    }
++    #[inline]
++    pub fn write_data(idx: u8, value: u32) {
++        // SAFETY: plain FFI call.
++        unsafe { p4hal_sys::p4hal_gte_mtc2(idx as u32, value) }
++    }
++    #[inline]
++    pub fn read_control(idx: u8) -> u32 {
++        // SAFETY: plain FFI call.
++        unsafe { p4hal_sys::p4hal_gte_cfc2(idx as u32) }
++    }
++    #[inline]
++    pub fn write_control(idx: u8, value: u32) {
++        // SAFETY: plain FFI call.
++        unsafe { p4hal_sys::p4hal_gte_ctc2(idx as u32, value) }
++    }
++    #[inline]
++    pub fn execute(instr: u32) {
++        // SAFETY: plain FFI call; the HAL ignores bits above 24.
++        unsafe { p4hal_sys::p4hal_gte_cmd(instr & 0x01FF_FFFF) }
++    }
++    pub fn reset() {
++        // SAFETY: plain FFI call.
++        unsafe { p4hal_sys::p4hal_gte_reset() }
++    }
++}
++#[cfg(target_arch = "riscv32")]
++pub use p4::{execute, read_control, read_data, reset, write_control, write_data};
++
++#[cfg(not(target_arch = "riscv32"))]
+ std::thread_local! {
+     static GTE: RefCell<Gte> = RefCell::new(Gte::new());
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Read a GTE data register through the per-thread Gte.
+ #[inline]
+ pub fn read_data(idx: u8) -> u32 {
+     GTE.with(|g| g.borrow().read_data(idx))
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Write a GTE data register through the per-thread Gte.
+ #[inline]
+ pub fn write_data(idx: u8, value: u32) {
+     GTE.with(|g| g.borrow_mut().write_data(idx, value));
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Read a GTE control register through the per-thread Gte.
+ #[inline]
+ pub fn read_control(idx: u8) -> u32 {
+     GTE.with(|g| g.borrow().read_control(idx))
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Write a GTE control register through the per-thread Gte.
+ #[inline]
+ pub fn write_control(idx: u8, value: u32) {
+     GTE.with(|g| g.borrow_mut().write_control(idx, value));
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Execute a packed COP2 cofun command word (RTPS / RTPT / NCDS / …).
+ /// The lower 25 bits encode the opcode + sf/lm/mx/vx/cv selectors;
+ /// upper bits (the `0x12 << 26 | 1 << 25` COP2 prefix on hardware) are
+@@ -58,6 +103,7 @@ pub fn execute(instr: u32) {
+     GTE.with(|g| g.borrow_mut().execute(instr));
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Reset this thread's GTE to a freshly-zeroed state. Convenient at
+ /// the top of a render frame where you don't want stale FIFO contents
+ /// from the previous draw bleeding into the current one.
+@@ -65,6 +111,7 @@ pub fn reset() {
+     GTE.with(|g| *g.borrow_mut() = Gte::new());
+ }
+ 
++#[cfg(not(target_arch = "riscv32"))]
+ /// Borrow the per-thread Gte for advanced inspection or batch state
+ /// changes. The closure runs with `&mut Gte` and the borrow is
+ /// released on return.

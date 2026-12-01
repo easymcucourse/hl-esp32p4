@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+menu "hl-psx (Rust game)"
+
+config HLP4_RUST_GAME
+    bool "Link the hl-psx Rust game (requires rustup nightly + rust-src)"
+    default n
+    help
+        Builds third_party/hl-psx for riscv32imafc-unknown-none-elf on the
+        PSoXide SDK patched by rust/psoxide-p4 and links it as a static
+        library.  When disabled, the firmware runs the p4-psx-hal self test.
+
+config HLP4_CARGO
+    string "cargo executable"
+    depends on HLP4_RUST_GAME
+    default "cargo"
+
+endmenu

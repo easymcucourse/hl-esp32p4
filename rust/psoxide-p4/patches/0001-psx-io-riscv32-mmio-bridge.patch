@@ -1,0 +1,78 @@
+diff --git a/sdk/crates/psx-io/Cargo.toml b/sdk/crates/psx-io/Cargo.toml
+index c04cf7b6..6db599a3 100644
+--- a/sdk/crates/psx-io/Cargo.toml
++++ b/sdk/crates/psx-io/Cargo.toml
+@@ -11,6 +11,10 @@ psx-hw = { workspace = true }
+ psx-math = { workspace = true }
+ psx-scene-abi = { path = "../psx-scene-abi", optional = true }
+ 
++# ESP32-P4: MMIO goes to p4-psx-hal through the hl-esp32p4 bridge.
++[target.'cfg(target_arch = "riscv32")'.dependencies]
++p4-mmio = { path = "../../../../../../rust/p4-mmio" }
++
+ [lints]
+ workspace = true
+ 
+diff --git a/sdk/crates/psx-io/src/lib.rs b/sdk/crates/psx-io/src/lib.rs
+index af00d17b..a744fd2d 100644
+--- a/sdk/crates/psx-io/src/lib.rs
++++ b/sdk/crates/psx-io/src/lib.rs
+@@ -36,6 +36,9 @@ pub mod timers;
+ pub unsafe fn read_u32(addr: u32) -> u32 {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an aligned 32-bit volatile read
+     // (this fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::read_u32(addr);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::read_volatile(addr as *const u32) }
+ }
+ 
+@@ -47,6 +50,9 @@ pub unsafe fn read_u32(addr: u32) -> u32 {
+ pub unsafe fn read_u16(addr: u32) -> u16 {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an aligned 16-bit volatile read
+     // (this fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::read_u16(addr);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::read_volatile(addr as *const u16) }
+ }
+ 
+@@ -58,6 +64,9 @@ pub unsafe fn read_u16(addr: u32) -> u16 {
+ pub unsafe fn read_u8(addr: u32) -> u8 {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an 8-bit volatile read (this
+     // fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::read_u8(addr);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::read_volatile(addr as *const u8) }
+ }
+ 
+@@ -69,6 +78,9 @@ pub unsafe fn read_u8(addr: u32) -> u8 {
+ pub unsafe fn write_u32(addr: u32, value: u32) {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an aligned 32-bit volatile write
+     // (this fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::write_u32(addr, value);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::write_volatile(addr as *mut u32, value) }
+ }
+ 
+@@ -80,6 +92,9 @@ pub unsafe fn write_u32(addr: u32, value: u32) {
+ pub unsafe fn write_u16(addr: u32, value: u16) {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an aligned 16-bit volatile write
+     // (this fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::write_u16(addr, value);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::write_volatile(addr as *mut u16, value) }
+ }
+ 
+@@ -91,5 +106,8 @@ pub unsafe fn write_u16(addr: u32, value: u16) {
+ pub unsafe fn write_u8(addr: u32, value: u8) {
+     // SAFETY: the caller guarantees `addr` is mapped and valid for an 8-bit volatile write (this
+     // fn's `# Safety`).
++    #[cfg(target_arch = "riscv32")]
++    return p4_mmio::write_u8(addr, value);
++    #[cfg(not(target_arch = "riscv32"))]
+     unsafe { core::ptr::write_volatile(addr as *mut u8, value) }
+ }

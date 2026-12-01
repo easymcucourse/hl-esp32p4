@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Rust crates that connect hl-psx / PSoXide to p4-psx-hal.
+# The game itself is built from third_party/hl-psx/game (see README.md).
+[workspace]
+resolver = "2"
+members = ["p4hal-sys", "p4-mmio"]
+
+[profile.release]
+panic = "abort"
+opt-level = 3

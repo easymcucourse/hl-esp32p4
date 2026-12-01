@@ -1,0 +1,12 @@
+[package]
+name = "p4-mmio"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "Maps PlayStation MMIO register accesses onto p4-psx-hal calls"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+p4hal-sys = { path = "../p4hal-sys" }
